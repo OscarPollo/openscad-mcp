@@ -9,10 +9,6 @@ RUN apt-get update && apt-get install -y \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Install uv for fast Python package management
-RUN curl -LsSf https://astral.sh/uv/install.sh | sh
-ENV PATH="/root/.cargo/bin:${PATH}"
-
 # Create working directory
 WORKDIR /build
 
@@ -21,8 +17,7 @@ COPY pyproject.toml README.md LICENSE ./
 COPY src/ ./src/
 
 # Build the package
-RUN uv venv && \
-    uv pip install --no-cache-dir build && \
+RUN python -m pip install --no-cache-dir build && \
     python -m build --wheel --outdir /dist
 
 # Runtime stage
@@ -35,10 +30,6 @@ RUN apt-get update && apt-get install -y \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Install uv in runtime image
-RUN curl -LsSf https://astral.sh/uv/install.sh | sh
-ENV PATH="/root/.cargo/bin:${PATH}"
-
 # Create non-root user
 RUN useradd -m -u 1000 mcp && \
     mkdir -p /tmp/openscad-renders /tmp/openscad-cache /tmp/openscad-output && \
@@ -50,9 +41,13 @@ WORKDIR /app
 # Copy wheel from builder
 COPY --from=builder /dist/*.whl /tmp/
 
+# Copy container entrypoint
+COPY docker-entrypoint.sh /app/docker-entrypoint.sh
+
 # Install the package
-RUN uv pip install --system --no-cache-dir /tmp/*.whl && \
-    rm /tmp/*.whl
+RUN python -m pip install --no-cache-dir /tmp/*.whl && \
+    rm /tmp/*.whl && \
+    chmod 755 /app/docker-entrypoint.sh
 
 # Copy configuration
 COPY .env.example /app/.env.example
@@ -65,7 +60,7 @@ ENV OPENSCAD_PATH=/usr/bin/openscad \
     OPENSCAD_TEMP_DIR=/tmp/openscad-renders \
     OPENSCAD_CACHE_DIR=/tmp/openscad-cache \
     OPENSCAD_OUTPUT_DIR=/tmp/openscad-output \
-    SERVER_TRANSPORT=stdio \
+    MCP_TRANSPORT=stdio \
     PYTHONUNBUFFERED=1
 
 # Health check
@@ -75,6 +70,6 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
 # Volume for persistent data
 VOLUME ["/tmp/openscad-renders", "/tmp/openscad-cache", "/tmp/openscad-output"]
 
-# Default command - run with xvfb for headless rendering
-ENTRYPOINT ["xvfb-run", "-a"]
+# Default command - start Xvfb, then run the MCP server on stdio
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
 CMD ["python", "-m", "openscad_mcp"]

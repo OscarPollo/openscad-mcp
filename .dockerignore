@@ -58,6 +58,7 @@ site/
 # Environment files
 .env
 .env.*
+!.env.example
 
 # Temporary files
 *.log

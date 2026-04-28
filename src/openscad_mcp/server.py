@@ -2906,14 +2906,20 @@ def main():
     
     # Check for OpenSCAD on startup
     if not find_openscad():
-        print("Warning: OpenSCAD not found. Please install OpenSCAD to use this server.")
-        print("Visit https://openscad.org for installation instructions.")
+        print(
+            "Warning: OpenSCAD not found. Please install OpenSCAD to use this server.",
+            file=sys.stderr,
+        )
+        print(
+            "Visit https://openscad.org for installation instructions.",
+            file=sys.stderr,
+        )
     
     # Run the server
     config = get_config()
     
     if config.server.transport == "stdio":
-        mcp.run()
+        mcp.run(transport="stdio", show_banner=False)
     else:
         # For HTTP/SSE transport
         mcp.run(
